@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit Tracker</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .habit-card { border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 8px; }
+        .habit-card h3 { margin-top: 0; }
+        .streak { color: #e67e22; font-weight: bold; }
+        .buttons { margin-top: 10px; }
+        button { padding: 8px 12px; margin-right: 5px; cursor: pointer; }
+        .insight-box { background: #f9f9f9; padding: 10px; margin-top: 10px; border-left: 4px solid #3498db; display: none; }
+        #new-habit-form { margin-bottom: 20px; border: 1px solid #ccc; padding: 15px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Habit Tracker</h1>
+    <div id="new-habit-form">
+        <h2>Add New Habit</h2>
+        <input type="text" id="habit-name" placeholder="Habit Name" required>
+        <input type="text" id="habit-desc" placeholder="Description">
+        <select id="habit-freq">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+        </select>
+        <button onclick="createHabit()">Create Habit</button>
+    </div>
+    <div id="habits-list">
+        <h2>Your Habits</h2>
+        <div id="habits-container">Loading...</div>
+    </div>
+    <script>
+        async function fetchHabits() {
+            const res = await fetch('/habits/');
+            const habits = await res.json();
+            const container = document.getElementById('habits-container');
+            container.innerHTML = '';
+            habits.forEach(habit => {
+                const card = document.createElement('div');
+                card.className = 'habit-card';
+                card.innerHTML = `
+                    <h3>${habit.name}</h3>
+                    <p>${habit.description || ''}</p>
+                    <p>Frequency: ${habit.frequency}</p>
+                    <p class="streak">Current Streak: ${habit.streak} days</p>
+                    <div class="buttons">
+                        <button onclick="markDone(${habit.id})">Mark Done Today</button>
+                        <button onclick="getInsight(${habit.id}, this)">AI Insight</button>
+                        <button onclick="deleteHabit(${habit.id})" style="background: #e74c3c; color: white; border: none;">Delete</button>
+                    </div>
+                    <div class="insight-box" id="insight-${habit.id}"></div>
+                `;
+                container.appendChild(card);
+            });
+            if (habits.length === 0) {
+                container.innerHTML = '<p>No habits found. Start by creating one!</p>';
+            }
+        }
+
+        async function createHabit() {
+            const name = document.getElementById('habit-name').value;
+            const description = document.getElementById('habit-desc').value;
+            const frequency = document.getElementById('habit-freq').value;
+            if (!name) return alert('Name is required');
+            const res = await fetch('/habits/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, description, frequency })
+            });
+            if (res.ok) {
+                document.getElementById('habit-name').value = '';
+                document.getElementById('habit-desc').value = '';
+                fetchHabits();
+            }
+        }
+
+        async function markDone(id) {
+            const res = await fetch(`/habits/${id}/complete`, { method: 'POST' });
+            if (res.ok) fetchHabits();
+        }
+
+        async function deleteHabit(id) {
+            if (!confirm('Are you sure?')) return;
+            const res = await fetch(`/habits/${id}`, { method: 'DELETE' });
+            if (res.ok) fetchHabits();
+        }
+
+        async function getInsight(id, btn) {
+            const insightBox = document.getElementById(`insight-${id}`);
+            insightBox.innerText = 'Getting AI insight...';
+            insightBox.style.display = 'block';
+            btn.disabled = true;
+            const res = await fetch(`/habits/${id}/insight`, { method: 'POST' });
+            const data = await res.json();
+            insightBox.innerText = data.insight;
+            btn.disabled = false;
+        }
+
+        fetchHabits();
+    </script>
+</body>
+</html>
